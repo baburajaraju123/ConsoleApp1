@@ -10,7 +10,7 @@ namespace ConsoleApp1.CodeReview
     public class PRReviewResult
     {
         private readonly List<AICodeReviewResult> _fileReviews;
-        private readonly List<string> _errors;  ///changes done again
+        private readonly List<string> _errors;  ///changes done again sff
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PRReviewResult"/> class.
