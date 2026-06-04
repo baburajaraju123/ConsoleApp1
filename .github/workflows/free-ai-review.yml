@@ -31,7 +31,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          RECIPIENT_EMAIL: "your-dev-team@domain.com" # Change to your target email
+          RECIPIENT_EMAIL: "baburajaraju123@gmail.com" # Change to your target email
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Provided free by GitHub
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
