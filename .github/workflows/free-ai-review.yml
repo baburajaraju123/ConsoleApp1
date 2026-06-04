@@ -73,7 +73,10 @@ jobs:
           import urllib.request
           import json
 
-          comment_url = f"https://github.com{os.environ[\"REPO_NAME\"]}/issues/{os.environ[\"PR_NUMBER\"]}/comments"
+            repo_name = os.environ['REPO_NAME']
+            pr_number = os.environ['PR_NUMBER']
+            comment_url = f"https://github.com{repo_name}/issues/{pr_number}/comments"
+
           comment_payload = json.dumps({"body": f"### 🤖 Free AI Assistant Review\n\n{review_text}"}).encode("utf-8")
           
           req = urllib.request.Request(comment_url, data=comment_payload, method="POST")
