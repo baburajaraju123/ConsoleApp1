@@ -72,8 +72,9 @@ jobs:
           # 3. Post the review as a comment directly onto the GitHub Pull Request
           import urllib.request
           import json
-
-            comment_url = f"https://github.com/baburajaraju123/ConsoleApp1/issues/1/comments"
+            backslash_char = "//"
+            ssdf_s = "/"
+            comment_url = f"https:{backslash_char}github.com{ssdf_s}baburajaraju123{ssdf_s}ConsoleApp1{ssdf_s}issues{ssdf_s}1/comments"
 
           comment_payload = json.dumps({"body": f"### 🤖 Free AI Assistant Review\n\n{review_text}"}).encode("utf-8")
           
