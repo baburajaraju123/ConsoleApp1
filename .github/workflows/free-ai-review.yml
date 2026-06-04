@@ -1,0 +1,106 @@
+name: Free AI PR Reviewer & Emailer
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  ai_review:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write # Mandatory permission to let the runner write PR comments
+      contents: read
+
+    steps:
+      - name: Checkout Repository Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python Environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Free Tooling Dependencies
+        run: |
+          pip install google-genai
+
+      - name: Execute AI Code Review & Send Notifications
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          RECIPIENT_EMAIL: "your-dev-team@domain.com" # Change to your target email
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Provided free by GitHub
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          REPO_NAME: ${{ github.repository }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: |
+          python -c '
+          import os
+          import subprocess
+          import smtplib
+          from email.mime.text import MIMEText
+          from email.mime.multipart import MIMEMultipart
+          from google import genai
+
+          # 1. Capture the structural changes inside the PR
+          try:
+              base_ref = os.environ.get("TARGET_BRANCH", "main")
+              diff_output = subprocess.check_output(["git", "diff", f"origin/{base_ref}...HEAD"], text=True)
+          except Exception as e:
+              diff_output = f"Failed to generate git diff: {str(e)}"
+
+          if not diff_output.strip():
+              review_text = "### AI Code Review\nNo code modifications detected in this iteration."
+          else:
+              # 2. Query Gemini via Google AI Studio Free Tier
+              try:
+                  client = genai.Client()
+                  prompt = f"You are a strict code auditor. Review this git diff for bugs, performance gaps, security holes, and code formatting anomalies. Format your answer nicely in Markdown using clear bullet points:\n\n{diff_output}"
+                  
+                  response = client.models.generate_content(
+                      model="gemini-2.5-flash",
+                      contents=prompt,
+                  )
+                  review_text = response.text
+              except Exception as e:
+                  review_text = f"### Pipeline Failure\nError requesting Gemini AI evaluation: {str(e)}"
+
+          # 3. Post the review as a comment directly onto the GitHub Pull Request
+          import urllib.request
+          import json
+
+          comment_url = f"https://github.com{os.environ[\"REPO_NAME\"]}/issues/{os.environ[\"PR_NUMBER\"]}/comments"
+          comment_payload = json.dumps({"body": f"### 🤖 Free AI Assistant Review\n\n{review_text}"}).encode("utf-8")
+          
+          req = urllib.request.Request(comment_url, data=comment_payload, method="POST")
+          req.add_header("Authorization", f"token {os.environ[\"GITHUB_TOKEN\"]}")
+          req.add_header("Content-Type", "application/json")
+          req.add_header("User-Agent", "GitHub-Actions-Script")
+          
+          try:
+              urllib.request.urlopen(req)
+              print("Successfully posted review comment on GitHub PR.")
+          except Exception as e:
+              print(f"Failed to post GitHub comment: {str(e)}")
+
+          # 4. Dispatch the review document directly via free Gmail SMTP server
+          msg = MIMEMultipart()
+          msg["From"] = os.environ["SMTP_USER"]
+          msg["To"] = os.environ["RECIPIENT_EMAIL"]
+          msg["Subject"] = f"[AI Audit] PR #{os.environ[\"PR_NUMBER\"]} - {os.environ[\"PR_TITLE\"]}"
+          msg.attach(MIMEText(review_text, "plain"))
+
+          try:
+              server = smtplib.SMTP("://gmail.com", 587)
+              server.starttls()
+              server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+              server.sendmail(os.environ["SMTP_USER"], os.environ["RECIPIENT_EMAIL"], msg.as_string())
+              server.quit()
+              print("Code review email successfully sent to target inbox.")
+          except Exception as e:
+              print(f"Failed to transmit review payload via SMTP: {str(e)}")
+          '
